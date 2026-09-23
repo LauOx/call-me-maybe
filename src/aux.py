@@ -46,6 +46,7 @@ def is_valid_number(value: str) -> bool:
     Returns:
         bool: True if the candidate is a valid number, False otherwise
     """
+    
     try:
         float(value)
         return True
