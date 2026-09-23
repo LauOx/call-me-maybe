@@ -8,6 +8,11 @@ if TYPE_CHECKING:
     from llm_sdk import Small_LLM_Model
 
 
+COLOR_CYAN = "\033[96m"
+COLOR_GREEN = "\033[92m"
+COLOR_RESET = "\033[0m"
+
+
 class DecodingError(Exception):
     """Custom error for decoding"""
     pass
@@ -64,6 +69,7 @@ def decode_fn_name(
         input_ids.append(next_token_id)
         decoded_next_token: str = vocab[next_token_id]
         fn_name += decoded_next_token
+        print(f"Function name found so far: '{fn_name}'")
         status = aux.check_candidate_logits(fn_name, allowed)
 
     return fn_name
@@ -92,7 +98,7 @@ def decode_param_number(
     candidate: str = ""
     param_value: str = ""
     status: bool = True
-    while status: # and len(param_value) < 10:
+    while status:
         logits: list[float] = model.get_logits_from_input_ids(input_ids)
 
         # invalid tokens to logit -inf
@@ -102,10 +108,6 @@ def decode_param_number(
                 logits[token_id] = float("-inf")
                 continue
             candidate = param_value + token_text
-            # cleaned_candidate: str = candidate.rstrip('Ġ').rstrip('"')
-            # if param_value != "":
-            #     if not aux.is_valid_number(cleaned_candidate):
-            #         logits[token_id] = float("-inf")
 
         # Check error
         if max(logits) == float("-inf"):
@@ -114,27 +116,16 @@ def decode_param_number(
                 )
 
         # Add next token to answer
-        print("param_value:", repr(param_value))
-        for token_id in sorted(
-            range(len(logits)),
-            key=lambda i: logits[i],
-            reverse=True
-        )[:5]:
-            print(repr(vocab.get(token_id)), logits[token_id])
+        print("Value found so far:", repr(param_value))
         next_token_id: int = logits.index(max(logits))
         input_ids.append(next_token_id)
         decoded_next_token: str = vocab[next_token_id]
         candidate = param_value + decoded_next_token
-
-        # Check if result is still a valid number
-        # status = aux.is_valid_number(candidate)
-        # prueba
+        # check stop char '"'
         if '"' in candidate:
             status = False
-        # fin prueba
         if status:
             param_value += decoded_next_token
-            # status = aux.is_valid_number(param_value) descomentar en normal
     return param_value
 
 
@@ -183,21 +174,13 @@ def decode_param_string(
         next_token_id: int = logits.index(max(logits))
         input_ids.append(next_token_id)
         decoded_next_token: str = vocab[next_token_id]
-        print(repr(decoded_next_token))
-
-        # Find if next token starts with stop char
-        for token_id in sorted(
-            range(len(logits)),
-            key=lambda i: logits[i],
-            reverse=True
-        )[:5]:
-            print(repr(vocab.get(token_id)), logits[token_id])
         safe_part = aux.find_stop_char(decoded_next_token)
         if safe_part is not None:
             param_value += safe_part
             status = False
         else:
             param_value += decoded_next_token
+            print(f"Value found so far: '{param_value}'")
             if param_value.endswith('Ċ'):
                 status = False
                 break
@@ -285,69 +268,7 @@ def decode_parameter(
         param_value = decode_param_bool(model, vocab, context)
 
     final_param_value: str = param_value.replace('Ġ', ' ')
-    print(f"\nValue found: {final_param_value}\n")
     return final_param_value.rstrip().rstrip('Ċ')
-
-
-def decode_param_dict(
-        model: 'Small_LLM_Model',
-        vocab: dict[int, str],
-        context: str,
-        ) -> str:
-    """"""
-    context += '"'
-    encoded: Tensor = model.encode(context)
-    input_ids: list[int] = encoded[0].tolist()
-    param_value: str = ""
-    status = True
-    while status:
-        logits: list[float] = model.get_logits_from_input_ids(input_ids)
-
-        # invalid tokens to logit -inf
-        for token_id in range(len(logits)):
-            token_text = vocab.get(token_id)
-            if token_text is None:
-                logits[token_id] = float("-inf")
-                continue
-            # Prevent double spaces
-            if param_value != "":
-                if param_value[-1] == 'Ġ' and token_text[0] == 'Ġ':
-                    logits[token_id] = float("-inf")
-
-        # Check error
-        if param_value == "":
-            if max(logits) == float("-inf"):
-                raise DecodingError(
-                    "No matches found for function parameter"
-                    )
-
-        next_token_id: int = logits.index(max(logits))
-        input_ids.append(next_token_id)
-        decoded_next_token: str = vocab[next_token_id]
-        print(repr(decoded_next_token))
-
-        # Find if next token starts with stop char
-        for token_id in sorted(
-            range(len(logits)),
-            key=lambda i: logits[i],
-            reverse=True
-        )[:5]:
-            print(repr(vocab.get(token_id)), logits[token_id])
-        # safe_part = aux.find_stop_char(decoded_next_token)
-        # if safe_part is not None:
-        #     param_value += safe_part
-        #     status = False
-        # else:
-        #     param_value += decoded_next_token
-        #     if param_value.endswith('Ċ'):
-        #         status = False
-        #         break
-        param_value += decoded_next_token
-        if param_value.endswith('Ċ') or '}' in param_value:
-            status = False
-            break
-        print(f"PARAM VALUE SO FAR: {param_value}")
-    return param_value
 
 
 def decode_output(
@@ -377,6 +298,8 @@ def decode_output(
             "No function names found in the function definitions input file"
             )
     fn_initial_context: str = aux.build_context_for_fn_name(functions, prompt)
+    print(f"\n{COLOR_CYAN}Finding function name... "
+          f"{COLOR_RESET}")
     fn_name = decode_fn_name(
         model, vocab, fn_initial_context, allowed_fn_names
         )
@@ -391,17 +314,13 @@ def decode_output(
     param_initial_context: str = (
         aux.build_context_for_parameter(prompt, function)
     )
-    # prueba para todos los parametros de una
-    # param_values: str = decode_param_dict(model, vocab, param_initial_context)
-    # print(param_values)
-    # fin de prueba
     param_value: str = ""
     for param in funct_param:
+        print(f"\n{COLOR_CYAN}Finding parameter '{param}'...{COLOR_RESET}")
         type = aux.ParamType(funct_param[param].type).name
         param_initial_context += (
             f'"{param}":'
         )
-        print(param_initial_context)
         param_value = decode_parameter(
             model, vocab, param_initial_context, type
         )
@@ -422,21 +341,18 @@ def decode_output(
             ):
                 result_parameters[param] = float(param_value)
         else:
-            print(f"parametro antes de limpiarse: {param_value}")
             cleaned_param_value: str = aux.clean_param_value(param_value)
             final_param = aux.preserve_literal_string_value(
                 cleaned_param_value, prompt
                 )
-            print(f"parametro antes de entrar al diccionario: {final_param}")
             result_parameters[param] = final_param
         # Add param found for context to find next param
         param_initial_context += param_value + ', '
-        print(f"Guardado: {param_value}")
     # Save final dict result
     object_return = {
         'prompt': prompt,
         'name': fn_name,
         'parameters': result_parameters
     }
-    print(f"Final object: {object_return}")
+    print(f"{COLOR_CYAN}\nFinal object: \n{COLOR_RESET}{object_return}")
     return object_return

@@ -38,22 +38,6 @@ def check_candidate_logits(
     return CandidateStatus.INVALID
 
 
-def is_valid_number(value: str) -> bool:
-    """
-    Check if a candidate is a valid number
-    Args:
-        value: str: the candidate to check
-    Returns:
-        bool: True if the candidate is a valid number, False otherwise
-    """
-    
-    try:
-        float(value)
-        return True
-    except ValueError:
-        return False
-
-
 def is_bool(value: str) -> bool:
     """
     Check if a candidate is a valid boolean

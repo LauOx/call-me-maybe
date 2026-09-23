@@ -7,6 +7,16 @@ from .basemodels import FunctionDefinition, PromptItem, FunctionCallResult
 from .constrained_decoding import decode_output, DecodingError
 from typing import Any
 from pydantic import ValidationError
+import time
+
+
+BOLD = "\033[1m"
+COLOR_RED = "\033[31m"
+COLOR_CYAN = "\033[96m"
+COLOR_GREEN = "\033[92m"
+COLOR_YELLOW = "\033[93m"
+COLOR_RESET = "\033[0m"
+BOLD = "\033[1m"
 
 
 def parse_arguments() -> argparse.Namespace:
@@ -68,19 +78,29 @@ def call_me_maybe() -> None:
             vocab: dict[int, str] = {
                 v: k for k, v in vocab_file.items()
                 }
+        init_time: float = time.perf_counter()
         for prompt in prompts:
-            print("********************")
-            print(f"Processing prompt:\n{prompt}")
+            print(f"{COLOR_GREEN}{BOLD}"
+                  "\n============ PROCESSING... ============"
+                  f"\n\n{COLOR_RESET}{prompt}")
+            init_time_prompt: float = time.perf_counter()
             object_dict: dict[str, Any] = decode_output(
                 prompt.prompt, functions, model, vocab
                 )
             object: FunctionCallResult = FunctionCallResult(**object_dict)
             output.append(object)
-
+            end_time_prompt: float = time.perf_counter()
+            final_prompt_time: float = end_time_prompt - init_time_prompt
+            print(f"\n{BOLD}{COLOR_YELLOW}Processed in: "
+                  f"{final_prompt_time:.2f} seconds{COLOR_RESET}\n")
         output_dicts: Any = [
             result.model_dump() for result in output
             ]
         write_output(output_dicts, output_path)
+        final_program_time: float = time.perf_counter()
+        final_duration = final_program_time - init_time
+        print(f"{BOLD}{COLOR_YELLOW}Total time processing all prompts: "
+              f"{final_duration:.2f} seconds{COLOR_RESET}")
     except ImportError:
         print(
             "llm_sdk module not found. "
