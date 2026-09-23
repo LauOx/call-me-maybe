@@ -1,4 +1,4 @@
-from basemodels import FunctionDefinition
+from .basemodels import FunctionDefinition
 from enum import Enum
 import re
 

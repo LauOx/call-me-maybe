@@ -24,7 +24,7 @@ class FunctionDefinition(BaseModel):
         extra_fields: set[str] = set(data) - set(valid_fields)
 
         for field in extra_fields:
-            print(f"The field: {field} has been ignored")
+            print(f"The field: '{field}' in function has been ignored")
 
         return data
 
@@ -42,7 +42,7 @@ class PromptItem(BaseModel):
         extra_fields: set[str] = set(data) - set(valid_fields)
 
         for field in extra_fields:
-            print(f"The field: {field} has been ignored")
+            print(f"The field: '{field}' in prompt has been ignored")
 
         return data
 

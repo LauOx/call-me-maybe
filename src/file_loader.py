@@ -1,5 +1,5 @@
 import sys
-from basemodels import FunctionDefinition, PromptItem
+from .basemodels import FunctionDefinition, PromptItem
 from pydantic import ValidationError
 import json
 

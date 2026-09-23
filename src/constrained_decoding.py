@@ -1,8 +1,11 @@
-from llm_sdk import Small_LLM_Model
-from basemodels import ParameterSpec, FunctionDefinition
+from __future__ import annotations
+from .basemodels import ParameterSpec, FunctionDefinition
 from torch import Tensor
 from typing import Any
-import aux
+import src.aux as aux
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from llm_sdk import Small_LLM_Model
 
 
 class DecodingError(Exception):
@@ -67,7 +70,7 @@ def decode_fn_name(
 
 
 def decode_param_number(
-        model: Small_LLM_Model,
+        model: 'Small_LLM_Model',
         vocab: dict[int, str],
         context: str,
         type: str) -> str:
@@ -132,7 +135,7 @@ def decode_param_number(
 
 
 def decode_param_string(
-        model: Small_LLM_Model,
+        model: 'Small_LLM_Model',
         vocab: dict[int, str],
         context: str,
         ) -> str:
@@ -198,7 +201,7 @@ def decode_param_string(
 
 
 def decode_param_bool(
-        model: Small_LLM_Model,
+        model: 'Small_LLM_Model',
         vocab: dict[int, str],
         context: str,
         ) -> str:
@@ -247,7 +250,7 @@ def decode_param_bool(
 
 
 def decode_parameter(
-        model: Small_LLM_Model,
+        model: 'Small_LLM_Model',
         vocab: dict[int, str],
         context: str,
         type: str) -> str:
@@ -285,7 +288,7 @@ def decode_parameter(
 def decode_output(
         prompt: str,
         functions: list[FunctionDefinition],
-        model: Small_LLM_Model,
+        model: 'Small_LLM_Model',
         vocab: dict[int, str],) -> dict[str, Any]:
     """
     Decode the output of the model into a dictionary of function calls
